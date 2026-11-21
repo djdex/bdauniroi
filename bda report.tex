@@ -1,19 +1,134 @@
 \documentclass{article}
 \usepackage{graphicx} % Required for inserting images
+\usepackage{parskip}
 
 \title{BDA Project 2026}
 \author{}
 \date{November 2026}
 
+
 \begin{document}
 
 \maketitle
 
+
 \section{Introduction}
-Model: outcome log_added earnings = gpa_z + had_internship + completed_on_time + selectivity_z + region + [(1 | major), hierarchical]
-Don’t include region
-Z value the gpa, selectivity
-Model: Pooled – An 
-Hier – Dex
+University is a substantial investment, both in terms of opportunity cost and often tuition. According to \cite{oecd2024}, between 2013 and 2022 tuition fees have risen in most OECD countries. Despite these costs, university has long been held up as the primary path to a lucrative career, with certain fields demanding tertiary education. These complexities warrant study, and we therefore apply principles of Bayesian data analysis to assess the return on investment for a university degree.
+
+This project examines how graduates' academic careers are associated with two figures, cost of the education and extra earnings after 10 years relative to a high school baseline. We use a dataset of 300 000 students that includes factors like GPA, internship, university selectivity, major and whether the degree was completed on time. Cost and earnings are evaluted separately, as a more expensive degree does not necessarily mean higher earnings in the future. 
+Evaluating the two together as net earnings would therefore miss this nuance. 
+
+The analysis was done with pooled and hierarchical bivariate normal models. The pooled model estimates common relationships across all graduates, while
+the hierarchical model allows outcomes to vary across degree categories and
+majors. Comparing the two models lets us see whether representing variations by a student's field improves predictions, and how big these variations across fields may be. This allows us to estimate the degree to which different fields are comparable with regard to financial outcomes.
+
+Our results suggest both models producing reasonably accurate predictions, with the hierarchical model outperforming the pooled model especially in predicting 10 year earnings, producing a posterior which closely matches the data.
+
+
+
+\section{Inference details}
+
+The sampling calls for the fits were:
+\begin{verbatim}
+bivariate_pooled_fit <- brm(
+	formula = bivariate_pooled_formula,
+	prior = bivariate_pooled_priors,
+	data = college_major_roi,
+	chains = 4,
+	cores = 4,
+	iter = 4000,
+	warmup = 1000,
+	control = list(adapt_delta = 0.99, max_treedepth = 12),
+	seed = SEED,
+	backend = "cmdstanr"
+)
+	
+bivariate_hierarchical_fit <- brm(
+	formula = bivariate_hierarchical_formula,
+	prior = bivariate_hierarchical_priors,
+	data = college_major_roi,
+	chains = 4,
+	iter = 4000,
+	warmup = 2000,
+	control = list(adapt_delta = 0.85, max_treedepth = 12),
+	backend = "cmdstanr"
+)
+\end{verbatim}
+
+For the pooled model, 1000 runs were used for the warmup. As seen in the diagnostics, this number produced draws sufficiently free of adaptation noise. Due to the low computational cost of the model and for gaining a more accurate posterior, the post-warmup iteration count was increased to 3000, which produced a stable ESS.
+
+With default parameters (adapt\_delta=0.8, max\_treedepth = 10) initial runs of the pooled model suffered from many divergences. This was fixed by increasing adapt\_delta to 0.99 while increasing max\_treedepth to 12 to compensate for the smaller step size. With these changes, the model performed well on convergence metrics, with high ESS-values and low MCSE.
+
+
+For the hierarchical model, the increased complexity warranted the use of a higher warmup count. We decided to double the runs for the warmup from 1000 to 2000. This produced markedly better results than initial runs.
+
+Like in the pooled case, initial runs suffered from some minor divergences, so we increased adapt\_delta from its default 0.8 up to 0.85. This caused some minimal ($<0.1\%$) max\_treedepth exceedances, so we increased max\_treedepth to 12 as in the pooled case.
+
+Both models were run with the brms default of 4 chains, as they produced good convergence diagnostics and neither model was highly complex.
+
+
+
+
+
+\section{Prior sensitivity analysis}
+
+Prior sensitivity analysis was performed using the "priorsense" package. This varies both prior and likelihood separately by raising them to a given exponent, then measures the resulting change in the marginal posteriors.
+The diagnostics indicate stronger correlation with data than priors across most variables, with some exceptions and potential prior-data conflicts.
+
+
+
+\begin{figure} [h]
+	\centering
+	\includegraphics[width=0.7\linewidth]{"Pooled code/pool_b_learn_int"}
+	\caption{Effect of earnings intercept prior on posterior}
+	\label{fig:poolblearnint}
+\end{figure}
+
+
+
+\begin{table}[h]
+	
+	
+	\begin{tabular}{p{0.43\linewidth}p{0.25\linewidth}p{0.25\linewidth}}
+		\hline
+		Marginal variable & Pooled model & Hierarchical model \\
+		\hline
+		Earnings internship coefficient & (0.013, 0.086) & (0.012, 0.093) \\
+		Earnings on-time coefficient & (0.005, 0.081) & (0.009, 0.090) \\
+		Cost internship coefficient & (0.005, 0.096) & (0.008, 0.096) \\
+		Cost on-time coefficient & (0.011, 0.093) & (0.008, 0.067) \\
+		Earnings selectivity & (0.111, 0.294) & (0.243, 0.367) \\
+		Cost selectivity & (0.151, 0.176) & (0.160, 0.132) \\
+		Earnings residual SD & (0.009, 0.135) & (0.010, 0.125) \\
+		Cost residual SD & (0.004, 0.107) & (0.007, 0.109) \\
+		Major-level earnings intercept SD & --- & (0.028, 0.068) \\
+		Major-level cost intercept SD & --- & (0.011, 0.191) \\
+		Category-level earnings intercept SD & --- & (0.132, 0.029) \\
+		Category-level cost intercept SD & --- & (0.028, 0.080) \\
+		\hline
+	\end{tabular}
+	\caption{Prior and likelihood sensitivity for given parameters, (prior sensitivity, likelihood sensitivity)}
+	\label{tab:prior_sens_scores}
+\end{table}
+
+
+The results of the pooled model were mostly promising. As shown by table 1, prior sensitivity was in general fairly low when compared to the likelihood sensitivity, justifying the use of only weakly informative priors.
+
+The diagnostics for the hierarchical model were similarly mostly promising. Across most metrics, likelihood sensitivity was significantly higher. For the hierarchical parameters major-level effects were much more dependent on data than priors. However, as table 1 shows, the standard deviation of the category-level earnings intercept showed a strong correlation with the priors, suggesting it does not follow the normal distribution the priors specify. The corresponding cost intercept did not suffer from this issue.
+
+
+Of note for both models, however, were the effects of GPA and school selectivity for both log earnings and log cost. Potential prior-data conflicts were observed for both, with sensitivity to priors and data being around even.
+This is somewhat to be expected, and indicates the used prior distributions are unable to fully capture the data's complex shapes, particularly with spline enabled. 
+
+We can conclude that the priors are mostly appropriate, with the majority of parameters coinciding with the normal priors used. However certain effects like major category, GPA and selectivity likely do not correspond particularly well to normal priors.
+
+
+
+
+
+
+
+
+\bibliography{sources}
 
 \end{document}
