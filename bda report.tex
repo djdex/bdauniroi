@@ -3,6 +3,7 @@
 \usepackage{parskip}
 \usepackage{amsmath} 
 \usepackage[margin=2.5cm]{geometry}
+\usepackage{float}
 
 \title{BDA Project 2026}
 \author{}
@@ -31,7 +32,7 @@ Our research question is
 
 
 
-\subsection{Likelihood (both models)}
+\subsection{Likelihood}
 
 \[
 \begin{pmatrix} E_i \\ C_i \end{pmatrix} \sim \mathcal{N}_2\left( \begin{pmatrix} \mu^{E}_i \\ \mu^{C}_i \end{pmatrix}, \boldsymbol{\Sigma} \right),
@@ -110,7 +111,7 @@ The hierarchical model converged without problems.  For all models, the minimum 
 
 \begin{table}[ht]
 \centering
-\caption{Convergence diagnostics. $\hat{R}$ and ESS are the worst values over all parameters. TD = tree depth.}
+\caption{Convergence diagnostics.}
 \label{tab:convergence}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lrrrrrrrrrrr}
@@ -124,6 +125,19 @@ Hierarchical      & 8000  & 118 & 1.004 & 0 & 1443 & 1126 & 0 & 0 & 12 & 0 & 0.7
 \end{tabular}%
 }
 \end{table}
+
+\section{Posterior predictive check}
+
+
+Both responses, the log earnings premium and the log net cost, are continuous, so we use kernel density estimates. For each model we compare the density of the observed data with the densities of 100 data sets replicated from the posterior predictive distribution.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{ppc_kde.png}
+  \caption{Posterior predictive KDE overlays}
+\end{figure}
+
+Both models reproduce the distribution of the log net cost well: the observed density lies within the band of replicated densities over its whole range. For the log earnings premium, however, the pooled model fails. The observed distribution is left-skewed. The observed shape is a mixture of majors with very different earnings levels, which a model with one normal residual and no information about the major cannot produce. 
 
 \section{Inference details}
 
@@ -176,7 +190,7 @@ The diagnostics indicate stronger correlation with data than priors across most 
 
 
 
-\begin{figure} [h]
+\begin{figure} [H]
 	\centering
 	\includegraphics[width=0.7\linewidth]{"Pooled code/pool_b_learn_int"}
 	\caption{Effect of earnings intercept prior on posterior}
@@ -185,7 +199,7 @@ The diagnostics indicate stronger correlation with data than priors across most 
 
 
 
-\begin{table}[h]
+\begin{table}[H]
 	
 	
 	\begin{tabular}{p{0.43\linewidth}p{0.25\linewidth}p{0.25\linewidth}}
