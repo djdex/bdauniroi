@@ -1,6 +1,8 @@
 \documentclass{article}
 \usepackage{graphicx} % Required for inserting images
 \usepackage{parskip}
+\usepackage{amsmath} 
+\usepackage[margin=2.5cm]{geometry}
 
 \title{BDA Project 2026}
 \author{}
@@ -23,8 +25,105 @@ the hierarchical model allows outcomes to vary across degree categories and
 majors. Comparing the two models lets us see whether representing variations by a student's field improves predictions, and how big these variations across fields may be. This allows us to estimate the degree to which different fields are comparable with regard to financial outcomes.
 
 Our results suggest both models producing reasonably accurate predictions, with the hierarchical model outperforming the pooled model especially in predicting 10 year earnings, producing a posterior which closely matches the data.
+\section{Model specifications}
+Our research question is
+"How do the 10-year earnings premium and the net cost of a bachelor's degree depend on the field of study and on student characteristics?" 
 
 
+
+\subsection{Likelihood (both models)}
+
+\[
+\begin{pmatrix} E_i \\ C_i \end{pmatrix} \sim \mathcal{N}_2\left( \begin{pmatrix} \mu^{E}_i \\ \mu^{C}_i \end{pmatrix}, \boldsymbol{\Sigma} \right),
+\qquad
+\boldsymbol{\Sigma} = \begin{pmatrix} \sigma_E^2 & \rho\,\sigma_E\sigma_C \\ \rho\,\sigma_E\sigma_C & \sigma_C^2 \end{pmatrix},
+\]
+where $\sigma_E$ and $\sigma_C$ are the residual standard deviations and $\rho$ is the residual correlation, i.e.\ whether graduates who earn more than predicted also paid more than predicted.
+
+\subsection{Pooled model}
+
+For $k \in \{E, C\}$:
+\[
+\boldsymbol{\mu}^{k} = \alpha^{k}\mathbf{1}_n + \mathbf{X}\boldsymbol{\beta}^{k} + \mathbf{f}^{k}_{\mathrm{SEL}} + \mathbf{f}^{k}_{\mathrm{GPA}},
+\]
+where $\alpha^{k}$ is the intercept and
+\[
+\mathbf{X} = \begin{bmatrix} \text{had internship}_1 & \text{graduated on time}_1 \\ \vdots & \vdots \\ \text{had internship}_n & \text{graduated on time}_n \end{bmatrix},
+\qquad
+\boldsymbol{\beta}^{k} = \begin{pmatrix} \beta^{k}_1 \\ \beta^{k}_2 \end{pmatrix}.
+\]
+
+$\mathbf{f}^{k}_{s}$ is a smooth function of $s \in \{\text{institution selectivity}, \text{GPA}\}$. Each smooth function consists of a linear part and a penalised non-linear part:
+\[
+\mathbf{f}^{k}_{s} = \mathbf{x}_{s} b^{k}_{s} + \mathbf{Z}_{s} \mathbf{s}^{k}_{s},
+\qquad
+\mathbf{s}^{k}_{s} \sim \mathcal{N}\left(\mathbf{0}, (\tau^{k}_{s})^2 \mathbf{I}_{8}\right),
+\]
+where $\mathbf{x}_{s}$ is the linear basis column with coefficient $b^{k}_{s}$, and $\mathbf{Z}_{s}$ is the $n \times 8$ matrix of penalised basis functions with coefficients $\mathbf{s}^{k}_{s}$. The standard deviation $\tau^{k}_{s}$ controls how far the function can deviate from a straight line and is estimated from the data.
+
+Smooth terms were applied for institution selectivity and GPA because the two variables are continuous and their effect on log earnings and log cost might not be linear (see the data description). The smooth function of selectivity can also capture differences between institution tiers, which occupy non-overlapping ranges of selectivity. The region is not included because it had no detectable effect in our preliminary models.
+
+In brms: 
+\begin{verbatim}
+bivariate_pooled_formula <- mvbf(
+  bf(log_earnings ~ 1 + internship + on_time + s(selectivity) + s(gpa),
+     family = gaussian()),
+  bf(log_cost ~ 1 + internship + on_time + s(selectivity) + s(gpa),
+     family = gaussian())
+) + set_rescor(TRUE)
+\end{verbatim}
+
+\subsection{Hierarchical model}
+
+With the same likelihood and covariates, we add varying intercepts for the major category and for the major within the category:
+\[
+\boldsymbol{\mu}^{k} = \alpha^{k}\mathbf{1}_n + \mathbf{X}\boldsymbol{\beta}^{k} + \mathbf{f}^{k}_{\mathrm{SEL}} + \mathbf{f}^{k}_{\mathrm{GPA}} + \mathbf{G}_{\mathrm{category}}\mathbf{u}^{k} + \mathbf{G}_{\mathrm{major}}\mathbf{v}^{k},
+\]
+\[
+\mathbf{u}^{k} \sim \mathcal{N}\left(\mathbf{0}, (\sigma^{k}_{\mathrm{category}})^2 \mathbf{I}_{7}\right),
+\qquad
+\mathbf{v}^{k} \sim \mathcal{N}\left(\mathbf{0}, (\sigma^{k}_{\mathrm{major}})^2 \mathbf{I}_{19}\right),
+\]
+where $\mathbf{G}_{\mathrm{category}}$ ($n \times 7$) and $\mathbf{G}_{\mathrm{major}}$ ($n \times 19$) are indicator matrices if graduate $i$'s major belongs to category $c$ or major $m$. $\mathbf{u}^{k}$ and $\mathbf{v}^{k}$ are the category and major intercepts, and $\sigma^{k}_{\mathrm{category}}$ and $\sigma^{k}_{\mathrm{major}}$ is how much the outcome varies between categories and between majors within a category. Because these standard deviations are estimated from the data, majors are partially pooled: a major's intercept is shrunk towards its category, and a category's towards the overall mean, more strongly when the data for it are scarce or noisy.
+
+In brms: 
+\begin{verbatim}
+bivariate_hierarchical_formula <- mvbf(
+  bf(log_earnings ~ 1 + internship + on_time + s(selectivity) + s(gpa) +
+       (1 | category/major),
+     family = gaussian()),
+  bf(log_cost ~ 1 + internship + on_time + s(selectivity) + s(gpa) +
+       (1 | category/major),
+     family = gaussian())
+) + set_rescor(TRUE)
+\end{verbatim}
+
+\section{Convergence diagnostics}
+
+For every model we check $\hat{R}$ and the bulk- and tail-ESS of all parameters, as well as the HMC-specific diagnostics: divergent transitions, transitions that reach the maximum tree depth, and E-BFMI. Following Vehtari et al.\ (2021), we require $\hat{R} \le 1.01$, bulk- and tail-ESS $\ge 400$, and no divergent transitions. Since the models contain 51 and 118 parameters respectively, Table~\ref{tab:convergence} summarises the diagnostics for each model, and we list only the parameters that failed a threshold.
+
+The original pooled model had convergence problems: 7 of 4000 transitions ended with a divergence, 6 parameters had $\hat{R} > 1.01$ and 4 had an ESS below 400. A noticable problem is the standard deviation $\tau^{E}_{\text{SEL}}$ of the non-linear part of the selectivity smooth for the log premium ($\hat{R} = 1.04$, bulk-ESS $= 140$, tail-ESS $= 346$). Because the pooled model ignores the major, the differences between majors inflate the residual standard deviation of the log premium to 0.90, which hides the small curvature of the selectivity effect. The posterior of $\tau^{E}_{\text{SEL}}$ therefore spans from an almost straight line to a clearly curved function, and as $\tau^{E}_{\text{SEL}}$ shrinks, the spline coefficients are squeezed towards zero. Divergent transitions indicate that the sampler could not explore part of this posterior, so the estimates may be biased.
+
+We resolved this by increasing \texttt{adapt\_delta} from its default of 0.8 to 0.99, increasing \texttt{max\_treedepth} from 10 to 12, and running longer chains (4 chains with 1000 warm-up and 3000 sampling iterations each). \texttt{adapt\_delta} is the target acceptance rate during the warm-up adaptation so this makes the sampler adapt a smaller step size and follow the narrow, highly curved neck of the funnel without diverging. With smaller steps, each iteration needs more leapfrog steps to move through the posterior, so we raised \texttt{max\_treedepth} to 12. After the refit, the problems were resolved.
+
+The hierarchical model converged without problems.  For all models, the minimum E-BFMI is at least 0.62, well above the threshold of 0.3, so the energy distribution was explored well. The convergence problems of the pooled model are therefore a symptom of its misspecification, which the posterior predictive checks confirm.
+
+\begin{table}[ht]
+\centering
+\caption{Convergence diagnostics. $\hat{R}$ and ESS are the worst values over all parameters. TD = tree depth.}
+\label{tab:convergence}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrrrrrrr}
+\toprule
+Model & Draws & Params & max $\hat{R}$ & $\hat{R} > 1.01$ & min bulk-ESS & min tail-ESS & ESS $< 400$ & Divergences & max TD & TD hits & min E-BFMI \\
+\midrule
+Pooled (original) & 4000  & 51  & 1.041 & 6 & 140  & 346  & 4 & 7 & 10 & 0 & 0.62 \\
+Pooled (refit)    & 12000 & 51  & 1.007 & 0 & 1088 & 2550 & 0 & 0 & 12 & 0 & 0.63 \\
+Hierarchical      & 8000  & 118 & 1.004 & 0 & 1443 & 1126 & 0 & 0 & 12 & 0 & 0.77 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
 
 \section{Inference details}
 
