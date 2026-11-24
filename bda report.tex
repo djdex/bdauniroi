@@ -26,6 +26,67 @@ the hierarchical model allows outcomes to vary across degree categories and
 majors. Comparing the two models lets us see whether representing variations by a student's field improves predictions, and how big these variations across fields may be. This allows us to estimate the degree to which different fields are comparable with regard to financial outcomes.
 
 Our results suggest both models producing reasonably accurate predictions, with the hierarchical model outperforming the pooled model especially in predicting 10 year earnings, producing a posterior which closely matches the data.
+
+\section{Data Description}
+In this project we use a synthetic dataset of 30,000 graduates, calibrated to Georgetown CEW, FREOPP and College Scorecard ROI data. The dataset was obtained from Kaggle on 30 October~\cite{dataset}(license CC0, public domain). Each row is one graduate, described by a major, institution, grade point average, internship and graduation timing, region, student debt, the net cost of the degree after aid, and their earnings over 10 years after graduation. 
+
+\begin{table}[ht]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\begin{threeparttable}
+\caption{Variables in the dataset.}
+\label{tab:variables}
+\small
+\begin{tabularx}{\textwidth}{llXc}
+\toprule
+Column & Type & Description & Used\tnote{a} \\
+\midrule
+grad\_id & string & Unique graduate identifier & no \\
+major & string & Specific degree major (19 majors) & yes \\
+major\_category & string & STEM, health, business, social science, education, humanities, arts & yes \\
+institution\_tier & string & ivy\_elite, top\_public, mid\_tier, regional, for\_profit & no\tnote{b} \\
+institution\_selectivity\_pctile  & integer & Admissions selectivity percentile & yes \\
+gpa & float & Grade point average (0--4) & yes \\
+had\_internship & integer & 1 if completed at least one internship & yes \\
+completed\_on\_time & integer & 1 if graduated on schedule & yes \\
+region & string & northeast, south, midwest, west & no \\
+net\_cost\_usd & integer & Total net cost of the degree after aid & yes \\
+debt\_usd  & integer & Student debt, 0 if none & yes \\
+hs\_baseline\_10yr\_usd & integer & Counterfactual 10-year earnings as a high-school graduate & no \\
+added\_earnings\_10yr\_usd & integer & 10-year earnings above the high-school baseline & yes \\
+earnings\_10yr\_usd & integer & Total 10-year earnings & no \\
+net\_roi\_usd & integer & Added earnings minus net cost (target in the data file) & derived \\
+roi\_pct & float   & Net ROI as a percent of net cost & no \\
+positive\_roi & integer & 1 if net ROI is above 0 & no \\
+high\_roi & integer & 1 if net ROI is in the top quartile & no \\
+\bottomrule
+\end{tabularx}
+\begin{tablenotes}\footnotesize
+\item[a] ``Used'' means the variable enters the models as an outcome or a predictor. Net ROI is computed from the model draws.
+\item[b] Tier is a binned version of selectivity.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+The main limitation is that this is not real graduates, thus the findings describe relationships built into synthetic data rather than patterns observed in the world.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{histogram_added_earnings.pdf}
+\caption{Distribution of added earnings (10-year earnings above the high-school baseline) on the raw scale (left) and the log scale (right) with median.}
+\label{fig:earnings-hist}
+\end{figure}
+
+The dataset has no missing values. Money values are positive and right-skewed (Figure~\ref{fig:earnings-hist}), which is why we model earnings and cost on the log scale. 
+
+The predictors are nearly uncorrelated with each other, with only exception of net cost, which is moderately correlated with selectivity and finishing on time (Appendix~\ref{app:corr})
+
+\subsection{Previous work}
+The dataset’s Kaggle page lists eight public notebooks, all written in Python. Most follow topics of ROI of different majors, as the dataset suggests. Two most notable examples are \cite{stempremium}, a project measuring how large the STEM earnings premium is in the market and how the pattern of skill-specific hiring spreads across countries, and \cite{majorroi}, that provides a descriptive analysis of ROI by major and reports its key findings. 
+
+Our analysis differs in multiple ways. First, we use a Bayesian hierarchical model in R. Second, we report full posterior distributions rather than point estimates. And third, we model costs and earnings jointly and separately to compare predictions.
+
+
 \section{Model specifications}
 Our research question is
 "How do the 10-year earnings premium and the net cost of a bachelor's degree depend on the field of study and on student characteristics?" 
@@ -236,7 +297,69 @@ This is somewhat to be expected, and indicates the used prior distributions are 
 
 We can conclude that the priors are mostly appropriate, with the majority of parameters coinciding with the normal priors used. However certain effects like major category, GPA and selectivity likely do not correspond particularly well to normal priors.
 
+\section{Model comparison}
 
+To compare the pooled and hierarchical models we used PSIS-LOO-CV (Pareto-smoothed importance sampling leave-one-out cross-validation). It estimates how well each model predicts on unseen data, which in our case is a graduate not used for fitting, through the expected log predictive density (elpd). Both models predict the same two outcomes (log earnings and log cost) for the same samples of graduates, so their scores are comparable. The code used is shown below.
+
+\begin{verbatim}
+
+fit_hier <- readRDS("bivariate_hierarchical_fit.rds")
+fit_pool <- readRDS("bivariate_pooled_refit.rds")
+
+loo_hier <- loo(fit_hier); saveRDS(loo_hier, "fits/loo_hier.rds")
+loo_pool <- loo(fit_pool); saveRDS(loo_pool, "fits/loo_pool.rds")
+loo_compare(loo_pool, loo_hier)
+
+pareto_k_table(loo_hier); pareto_k_table(loo_pool)
+
+loo_R2(fit_hier); loo_R2(fit_pool)
+\end{verbatim}
+
+The hierarchical model has the higher elpd (Table~\ref{tab:loo}). The pooled model has an elpd that is lower by 4117.2 (SE 57.2), about 72 standard errors, which is far beyond the threshold of 4 below which the models cannot be separated by performance. All Pareto-$\hat k$ values are below 0.7, so the estimates are reliable. 
+
+\begin{table}[ht]
+\centering
+\begin{threeparttable}
+\caption{PSIS-LOO comparison of the models}
+\label{tab:loo}
+\small
+\begin{tabularx}{0.65\textwidth}{@{}X r r r r@{}}
+\toprule
+Model & elpd\_loo (SE) & $p_{\mathrm{loo}}$ & elpd\_diff & se\_diff \\
+\midrule
+Hierarchical & $-$1264.3 (70.8) & 53.4 & 0.0 & 0.0 \\
+Pooled       & $-$5381.5 (65.2) & 28.1 & $-$4117.2 & 57.2 \\ 
+\bottomrule
+\end{tabularx}
+\begin{tablenotes}\footnotesize
+\item All Pareto-$\hat k$ values are below 0.7.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+From the $R^2$ for each outcome we can observe where the difference comes from (Table~\ref{tab:r2}). For log earnings the hierarchical model explains 82.3\% of the variance of unseen graduates, against 8.2\% for the pooled model. For log cost both models explain 69.4\%. Major and category therefore matter for earnings but not for cost, and the elpd difference comes almost entirely from earnings.
+
+\begin{table}[ht]
+\centering
+\begin{threeparttable}
+\caption{LOO $R^2$ (95\% interval) for each outcome.}
+\label{tab:r2}
+\small
+\begin{tabularx}{0.65\textwidth}{@{}X c c@{}}
+\toprule
+Outcome & Hierarchical & Pooled \\
+\midrule
+Log earnings & 0.823 (0.815, 0.831) & 0.082 (0.067, 0.097) \\
+Log cost     & 0.694 (0.679, 0.708) & 0.694 (0.680, 0.708) \\
+\bottomrule
+\end{tabularx}
+\begin{tablenotes}\footnotesize
+\item Variance on unseen data.
+\end{tablenotes}
+\end{threeparttable}
+\end{table}
+
+This comparison indicates a preference for hierarchical model - it predicts unseen graduates much better, and its coefficients are adjusted for major and category, which matters for the ability of the model to separate individual characteristics from the effect of their field of study. The limitation it poses is computational complexity compared to the pooled model, but it is justified by the prediction gain.
 
 
 
