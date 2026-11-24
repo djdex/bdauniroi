@@ -1,5 +1,5 @@
 \documentclass{article}
-\usepackage{graphicx} % Required for inserting images
+\usepackage{graphicx}
 \usepackage{parskip}
 \usepackage{amsmath} 
 \usepackage[margin=2.5cm]{geometry}
@@ -14,7 +14,7 @@
 
 \maketitle
 
-
+s
 \section{Introduction}
 University is a substantial investment, both in terms of opportunity cost and often tuition. According to \cite{oecd2024}, between 2013 and 2022 tuition fees have risen in most OECD countries. Despite these costs, university has long been held up as the primary path to a lucrative career, with certain fields demanding tertiary education. These complexities warrant study, and we therefore apply principles of Bayesian data analysis to assess the return on investment for a university degree.
 
@@ -99,46 +99,6 @@ bivariate_hierarchical_formula <- mvbf(
 ) + set_rescor(TRUE)
 \end{verbatim}
 
-\section{Convergence diagnostics}
-
-For every model we check $\hat{R}$ and the bulk- and tail-ESS of all parameters, as well as the HMC-specific diagnostics: divergent transitions, transitions that reach the maximum tree depth, and E-BFMI. Following Vehtari et al.\ (2021), we require $\hat{R} \le 1.01$, bulk- and tail-ESS $\ge 400$, and no divergent transitions. Since the models contain 51 and 118 parameters respectively, Table~\ref{tab:convergence} summarises the diagnostics for each model, and we list only the parameters that failed a threshold.
-
-The original pooled model had convergence problems: 7 of 4000 transitions ended with a divergence, 6 parameters had $\hat{R} > 1.01$ and 4 had an ESS below 400. A noticable problem is the standard deviation $\tau^{E}_{\text{SEL}}$ of the non-linear part of the selectivity smooth for the log premium ($\hat{R} = 1.04$, bulk-ESS $= 140$, tail-ESS $= 346$). Because the pooled model ignores the major, the differences between majors inflate the residual standard deviation of the log premium to 0.90, which hides the small curvature of the selectivity effect. The posterior of $\tau^{E}_{\text{SEL}}$ therefore spans from an almost straight line to a clearly curved function, and as $\tau^{E}_{\text{SEL}}$ shrinks, the spline coefficients are squeezed towards zero. Divergent transitions indicate that the sampler could not explore part of this posterior, so the estimates may be biased.
-
-We resolved this by increasing \texttt{adapt\_delta} from its default of 0.8 to 0.99, increasing \texttt{max\_treedepth} from 10 to 12, and running longer chains (4 chains with 1000 warm-up and 3000 sampling iterations each). \texttt{adapt\_delta} is the target acceptance rate during the warm-up adaptation so this makes the sampler adapt a smaller step size and follow the narrow, highly curved neck of the funnel without diverging. With smaller steps, each iteration needs more leapfrog steps to move through the posterior, so we raised \texttt{max\_treedepth} to 12. After the refit, the problems were resolved.
-
-The hierarchical model converged without problems.  For all models, the minimum E-BFMI is at least 0.62, well above the threshold of 0.3, so the energy distribution was explored well. The convergence problems of the pooled model are therefore a symptom of its misspecification, which the posterior predictive checks confirm.
-
-\begin{table}[ht]
-\centering
-\caption{Convergence diagnostics.}
-\label{tab:convergence}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{lrrrrrrrrrrr}
-\toprule
-Model & Draws & Params & max $\hat{R}$ & $\hat{R} > 1.01$ & min bulk-ESS & min tail-ESS & ESS $< 400$ & Divergences & max TD & TD hits & min E-BFMI \\
-\midrule
-Pooled (original) & 4000  & 51  & 1.041 & 6 & 140  & 346  & 4 & 7 & 10 & 0 & 0.62 \\
-Pooled (refit)    & 12000 & 51  & 1.007 & 0 & 1088 & 2550 & 0 & 0 & 12 & 0 & 0.63 \\
-Hierarchical      & 8000  & 118 & 1.004 & 0 & 1443 & 1126 & 0 & 0 & 12 & 0 & 0.77 \\
-\bottomrule
-\end{tabular}%
-}
-\end{table}
-
-\section{Posterior predictive check}
-
-
-Both responses, the log earnings premium and the log net cost, are continuous, so we use kernel density estimates. For each model we compare the density of the observed data with the densities of 100 data sets replicated from the posterior predictive distribution.
-
-\begin{figure}[H]
-  \centering
-  \includegraphics[width=\textwidth]{fig/ppc_kde.png}
-  \caption{Posterior predictive KDE overlays}
-\end{figure}
-
-Both models reproduce the distribution of the log net cost well: the observed density lies within the band of replicated densities over its whole range. For the log earnings premium, however, the pooled model fails. The observed distribution is left-skewed. The observed shape is a mixture of majors with very different earnings levels, which a model with one normal residual and no information about the major cannot produce. 
-
 \section{Inference details}
 
 The sampling calls for the fits were:
@@ -178,6 +138,47 @@ For the hierarchical model, the increased complexity warranted the use of a high
 Like in the pooled case, initial runs suffered from some minor divergences, so we increased adapt\_delta from its default 0.8 up to 0.85. This caused some minimal ($<0.1\%$) max\_treedepth exceedances, so we increased max\_treedepth to 12 as in the pooled case.
 
 Both models were run with the brms default of 4 chains, as they produced good convergence diagnostics and neither model was highly complex.
+
+\section{Convergence diagnostics}
+
+For every model we check $\hat{R}$ and the bulk- and tail-ESS of all parameters, as well as the HMC-specific diagnostics: divergent transitions, transitions that reach the maximum tree depth, and E-BFMI. Following Vehtari et al.\ (2021), we require $\hat{R} \le 1.01$, bulk- and tail-ESS $\ge 400$, and no divergent transitions. Since the models contain 51 and 107 parameters respectively, Table~\ref{tab:convergence} summarises the diagnostics for each model, and we list the parameters that failed a threshold in Appendix~\ref{app:flagged}.
+
+The original pooled model had convergence problems: 7 of 4000 transitions ended with a divergence, 6 parameters had $\hat{R} > 1.01$ and 4 had an ESS below 400. A noticable problem is the standard deviation $\tau^{E}_{\text{SEL}}$ of the non-linear part of the selectivity smooth for the log premium. Because the pooled model ignores the major, the differences between majors inflate the residual standard deviation of the log premium to 0.90, which hides the small curvature of the selectivity effect. The posterior of $\tau^{E}_{\text{SEL}}$ therefore spans from an almost straight line to a clearly curved function, and as $\tau^{E}_{\text{SEL}}$ shrinks, the spline coefficients are squeezed towards zero. Divergent transitions indicate that the sampler could not explore part of this posterior, so the estimates may be biased.
+
+We resolved this as mentioned in Inference details section. \texttt{adapt\_delta} is the target acceptance rate during the warm-up adaptation so this makes the sampler adapt a smaller step size and follow the narrow, highly curved neck of the funnel. With smaller steps, each iteration needs more leapfrog steps to move through the posterior, so we raised \texttt{max\_treedepth} to 12. After the refit, the problems were resolved.
+
+The final hierarchical model converged without problems.  For all models, the minimum E-BFMI is at least 0.62, well above the threshold of 0.3, so the energy distribution was explored well. The convergence problems of the pooled model are therefore a symptom of its misspecification, which the posterior predictive checks confirm.
+
+\begin{table}[ht]
+\centering
+\caption{Convergence diagnostics.}
+\label{tab:convergence}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lrrrrrrrrrrr}
+\toprule
+Model & Draws & Params & max $\hat{R}$ & $\hat{R} > 1.01$ & min bulk-ESS & min tail-ESS & ESS $< 400$ & Divergences & max TD & TD hits & min E-BFMI \\
+\midrule
+Pooled (original) & 4000  & 51  & 1.041 & 6 & 140  & 346  & 4 & 7 & 10 & 0 & 0.62 \\
+Pooled (refit)    & 12000 & 51  & 1.007 & 0 & 1088 & 2550 & 0 & 0 & 12 & 0 & 0.63 \\
+Hierarchical      & 8000  & 118 & 1.004 & 0 & 1443 & 1126 & 0 & 0 & 12 & 0 & 0.77 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\section{Posterior predictive check}
+
+
+Both responses, the log earnings premium and the log net cost, are continuous, so we use kernel density estimates. For each model we compare the density of the observed data with the densities of 100 data sets replicated from the posterior predictive distribution.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{ppc_kde.png}
+  \caption{Posterior predictive KDE overlays}
+\end{figure}
+
+Both models reproduce the distribution of the log net cost well: the observed density lies within the band of replicated densities over its whole range. For the log earnings premium, however, the pooled model fails. The observed distribution is left-skewed. The observed shape is a mixture of majors with very different earnings levels, which a model with one normal residual and no information about the major cannot produce. 
+
 
 
 
@@ -243,5 +244,24 @@ We can conclude that the priors are mostly appropriate, with the majority of par
 
 
 \bibliography{sources}
+\appendix
 
+\label{app:flagged}
+\begin{table}[H]
+\centering
+\caption{Pooled original fit -- failed parameters}
+\label{tab:flagged}
+\begin{tabular}{lrrrr}
+\toprule
+Parameter & Mean & $\hat{R}$ & Bulk-ESS & Tail-ESS \\
+\midrule
+\texttt{sds\_logearnings\_sselectivity\_1}  & 0.53    & \textbf{1.041} & \textbf{140} & \textbf{346} \\
+\texttt{s\_logearnings\_sselectivity\_1[7]} & 0.68    & \textbf{1.032} & \textbf{182} & 1339 \\
+\texttt{s\_logearnings\_sselectivity\_1[1]} & 0.72    & \textbf{1.024} & \textbf{268} & 1474 \\
+\texttt{bs\_logearnings\_sselectivity\_1}   & 0.56    & \textbf{1.020} & \textbf{361} & 2554 \\
+\texttt{s\_logearnings\_sselectivity\_1[2]} & $-0.31$ & \textbf{1.014} & 455          & 2920 \\
+\texttt{s\_logearnings\_sselectivity\_1[5]} & $-0.22$ & \textbf{1.011} & 575          & 2912 \\
+\bottomrule
+\end{tabular}
+\end{table}
 \end{document}
