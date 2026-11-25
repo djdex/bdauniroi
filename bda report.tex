@@ -15,7 +15,6 @@
 
 \maketitle
 
-s
 \section{Introduction}
 University is a substantial investment, both in terms of opportunity cost and often tuition. According to \cite{oecd2024}, between 2013 and 2022 tuition fees have risen in most OECD countries. Despite these costs, university has long been held up as the primary path to a lucrative career, with certain fields demanding tertiary education. These complexities warrant study, and we therefore apply principles of Bayesian data analysis to assess the return on investment for a university degree.
 
@@ -129,10 +128,8 @@ Smooth terms were applied for institution selectivity and GPA because the two va
 In brms: 
 \begin{verbatim}
 bivariate_pooled_formula <- mvbf(
-  bf(log_earnings ~ 1 + internship + on_time + s(selectivity) + s(gpa),
-     family = gaussian()),
-  bf(log_cost ~ 1 + internship + on_time + s(selectivity) + s(gpa),
-     family = gaussian())
+  bf(log_earnings ~ 1 + internship + on_time + s(selectivity) + s(gpa), family = gaussian()),
+  bf(log_cost ~ 1 + internship + on_time + s(selectivity) + s(gpa), family = gaussian())
 ) + set_rescor(TRUE)
 \end{verbatim}
 
@@ -152,12 +149,8 @@ where $\mathbf{G}_{\mathrm{category}}$ ($n \times 7$) and $\mathbf{G}_{\mathrm{m
 In brms: 
 \begin{verbatim}
 bivariate_hierarchical_formula <- mvbf(
-  bf(log_earnings ~ 1 + internship + on_time + s(selectivity) + s(gpa) +
-       (1 | category/major),
-     family = gaussian()),
-  bf(log_cost ~ 1 + internship + on_time + s(selectivity) + s(gpa) +
-       (1 | category/major),
-     family = gaussian())
+  bf(log_earnings ~ 1 + internship + on_time + s(selectivity) + s(gpa) + (1 | category/major), family = gaussian()),
+  bf(log_cost ~ 1 + internship + on_time + s(selectivity) + s(gpa) + (1 | category/major), family = gaussian())
 ) + set_rescor(TRUE)
 \end{verbatim}
 
@@ -269,7 +262,7 @@ Both responses, the log earnings premium and the log net cost, are continuous, s
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=\textwidth]{ppc_kde.png}
+  \includegraphics[width=\textwidth]{fig/ppc_kde.png}
   \caption{Posterior predictive KDE overlays}
 \end{figure}
 
