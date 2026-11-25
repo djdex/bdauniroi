@@ -387,11 +387,28 @@ Log cost     & 0.694 (0.679, 0.708) & 0.694 (0.680, 0.708) \\
 \end{threeparttable}
 \end{table}
 
-This comparison indicates a preference for hierarchical model - it predicts unseen graduates much better, and its coefficients are adjusted for major and category, which matters for the ability of the model to separate individual characteristics from the effect of their field of study. The limitation it poses is computational complexity compared to the pooled model, but it is justified by the prediction gain.
+This comparison indicates a preference for the hierarchical model - it predicts unseen graduates much better, and its coefficients are adjusted for major and category, which matters for the ability of the model to separate individual characteristics from the effect of their field of study. The limitation it poses is computational complexity compared to the pooled model, but it is justified by the prediction gain
 
+\section{Discussion}
+\subsection{Main limitations}
+\begin{itemize}
+\item The dataset is synthetic, so the results do not describe real graduates. Replicating similar data may be possible, except for obtaining observations for the baseline of what a graduate would have earned with a high school diploma only. That baseline is counterfactual and cannot be observed.
+\item The models were fitted on a random subsample (5000 of the 30000 graduates) because of the computation time, at the cost of precision of the estimates.
+\item The prediction horizon can also be considered a limitation - 10 years is a relatively short time and says nothing about lifetime returns.
+\item The posteriors of the category-level earnings standard deviation and of the GPA and selectivity terms are sensitive to the priors. This is expected for the category-level as we have only 7 categories in our model, and for smooth terms, the spline shapes are not captured well by normal priors.
+\end{itemize}
 
+\subsection{Issues during modelling}
+The original pooled model did not converge, so the \texttt{adapt\_delta} was raised to 0.99 and \texttt{max\_treedepth} to 12, in addition to running longer chains, which together resolved the problem. The issue is most likely about the pooled model ignoring major, which inflates the residual standard deviation and makes the smooth terms hard to estimate.
+The hierarchical model, on the other hand, needed a smaller adjustment (\texttt{adapt\_delta} 0.85) and a longer warmup, and as we chose it as the better estimator, its diagnostics matter most for the conclusions.
 
+\subsection{Potential improvements}
+A key potential improvement would be fitting the model on 30000 graduates, ideally on real data, to get better estimates and draw more applicable conclusions. Another possible change would be assigning informative priors based on specific knowledge, either based on historical data or concrete judgement. Priors could also be revised using the sensitivity analysis: wider or differently shaped weakly informative priors for the flagged parameters, and the same scaling rule in both models.
 
+\section{Conclusion}
+So, how do the 10-year earnings premium and the net cost of a bachelor’s degree depend on the field of study and on student characteristics? Our findings show that field of study matters for earnings, but hardly at all for cost. The hierarchical model predicted unseen graduates far better than the pooled one (elpd difference 4117.2, SE 57.2), thus it was preferred, and leave-one-out $R^2$ for log earnings was 0.82 against 0.08, while for log cost both models reached 0.69. Therefore, student characteristics cannot be interpreted meaningfully without accounting for major and category. Among other factors associated with earnings, having an internship and finishing on time were both associated with about 9\% higher earnings, but finishing on time had a notable cost effect also associated with about 28\% lower net cost. 
+
+In short: field of study drives earnings, finishing on time lowers costs, and any conclusions beyond that need real data.
 
 
 \bibliography{sources}
@@ -415,4 +432,6 @@ Parameter & Mean & $\hat{R}$ & Bulk-ESS & Tail-ESS \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+
 \end{document}
