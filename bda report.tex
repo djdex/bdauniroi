@@ -51,7 +51,7 @@ had\_internship & integer & 1 if completed at least one internship & yes \\
 completed\_on\_time & integer & 1 if graduated on schedule & yes \\
 region & string & northeast, south, midwest, west & no \\
 net\_cost\_usd & integer & Total net cost of the degree after aid & yes \\
-debt\_usd  & integer & Student debt, 0 if none & yes \\
+debt\_usd  & integer & Student debt, 0 if none & no \\
 hs\_baseline\_10yr\_usd & integer & Counterfactual 10-year earnings as a high-school graduate & no \\
 added\_earnings\_10yr\_usd & integer & 10-year earnings above the high-school baseline & yes \\
 earnings\_10yr\_usd & integer & Total 10-year earnings & no \\
@@ -159,6 +159,40 @@ bivariate_hierarchical_formula <- mvbf(
      family = gaussian())
 ) + set_rescor(TRUE)
 \end{verbatim}
+
+\section{Priors}
+For all parameters we have explicit proper priors, and none of the brms defaults are used. Earnings and cost are modelled on the log scale based on right-skewness and strict positivity. All priors are therefore on the log scale with positive standard deviations, so that the normal priors are truncated at zero (half-normal).
+
+The priors are weakly informative as we tie their widths to the spread of each outcome. Coefficients (internship, on time, and the linear parts of the GPA and selectivity terms) are centred on 0, because we do not assume in advance that an effect exists or in which direction it acts. Intercepts are centred on the mean of the log outcome from the data, so that they describe a typical graduate. All widths are set relative to the standard deviation of the log outcome, to let the data dominate the estimates. For log earnings the mean is 12.41 and the standard deviation 0.94, and for log cost they are 11.33 and 0.34 (computed from all 30,000 graduates). Coefficients and group-level standard deviations have a standard deviation of half of these (0.47 and 0.17), and residual standard deviations have the full value. The standard deviations of the smooth terms have exponential priors with rate equal to one over the standard deviation of the outcome, and the correlation between the residuals of the two outcomes has an LKJ(2) prior.
+
+In the pooled model, three priors for log earnings (the intercept, coefficients of internship and on time, and residual standard deviation) were set to fixed values (see Table~\ref{tab:priors}), all other priors follow the scaling.
+
+\begin{table}[H]
+\centering
+\renewcommand{\arraystretch}{1.3}
+\begin{threeparttable}
+\caption{Priors for both models.}
+\label{tab:priors}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}X c c c c@{}}
+\toprule
+ & \multicolumn{2}{c}{Log earnings} & \multicolumn{2}{c}{Log cost} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Parameter & Pooled & Hierarchical & Pooled & Hierarchical \\
+\midrule
+Intercept & $N(12.5,\,0.5)$ & $N(12.41,\,0.94)$ & $N(11.33,\,0.34)$ & $N(11.33,\,0.34)$ \\
+Internship, on time & $N(0,\,0.3)$ & $N(0,\,0.47)$ & $N(0,\,0.17)$ & $N(0,\,0.17)$ \\
+GPA, selectivity (linear part) & $N(0,\,0.47)$ & $N(0,\,0.47)$ & $N(0,\,0.17)$ & $N(0,\,0.17)$ \\
+Smooth-term SD & Exp$(1.06)$ & Exp$(1.06)$ & Exp$(2.91)$ & Exp$(2.91)$ \\
+Residual SD & $N(0,\,0.75)$ & $N(0,\,0.94)$ & $N(0,\,0.34)$ & $N(0,\,0.34)$ \\
+Category SD & --- & $N(0,\,0.47)$ & --- & $N(0,\,0.17)$ \\
+Major SD & --- & $N(0,\,0.47)$ & --- & $N(0,\,0.17)$ \\
+Residual correlation & \multicolumn{4}{c}{LKJ(2)} \\
+\bottomrule
+\end{tabularx}
+\end{threeparttable}
+\end{table}
+
 
 \section{Inference details}
 
