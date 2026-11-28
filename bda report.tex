@@ -6,6 +6,7 @@
 \usepackage[margin=2.5cm]{geometry}
 \usepackage{float}
 \usepackage{booktabs,tabularx,threeparttable,array}
+\usepackage{url}
 
 \title{BDA Project 2026}
 \author{}
@@ -71,17 +72,23 @@ high\_roi & integer & 1 if net ROI is in the top quartile & no \\
 
 The main limitation is that this is not real graduates, thus the findings describe relationships built into synthetic data rather than patterns observed in the world.
 
-\begin{figure}[ht]
+\begin{figure}[H]
 \centering
-\includegraphics[width=\textwidth]{fig/histogram_added_earnings.pdf}
+\includegraphics[width=\textwidth]{fig/fig/histogram_added_earnings.pdf}
 \caption{Distribution of added earnings (10-year earnings above the high-school baseline) on the raw scale (left) and the log scale (right) with median.}
 \label{fig:earnings-hist}
 \end{figure}
 
 The dataset has no missing values. Money values are positive and right-skewed (Figure~\ref{fig:earnings-hist}), which is why we model earnings and cost on the log scale. 
 
-The predictors are nearly uncorrelated with each other, with only exception of net cost, which is moderately correlated with selectivity and finishing on time (Appendix~\ref{app:corr})
+The predictors are nearly uncorrelated with each other, with only exception of net cost, which is moderately correlated with selectivity and finishing on time (Figure~\ref{fig:corr})
 
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.6\textwidth]{bdauniroi/fig/correlation_matrix.pdf}
+\caption{Correlation matrix.}
+\label{fig:corr}
+\end{figure}
 \subsection{Previous work}
 The dataset’s Kaggle page lists eight public notebooks, all written in Python. Most follow topics of ROI of different majors, as the dataset suggests. Two most notable examples are \citet{stempremium}, a project measuring how large the STEM earnings premium is in the market and how the pattern of skill-specific hiring spreads across countries, and \citet{majorroi}, that provides a descriptive analysis of ROI by major and reports its key findings. 
 
@@ -250,7 +257,7 @@ bivariate_hierarchical_fit <- brm(
 
 For the pooled model, 1000 runs were used for the warmup. As seen in the diagnostics, this number produced draws sufficiently free of adaptation noise. Due to the low computational cost of the model and for gaining a more accurate posterior, the post-warmup iteration count was increased to 3000, which produced a stable ESS.
 
-With default parameters (adapt\_delta=0.8, max\_treedepth = 10) initial runs of the pooled model suffered from many divergences. This was fixed by increasing adapt\_delta to 0.99 while increasing max\_treedepth to 12 to compensate for the smaller step size. With these changes, the model performed well on convergence metrics, with high ESS-values and low MCSE.
+With default parameters (adapt\_delta=0.8, max\_treedepth = 10) initial runs of the pooled model suffered from a few divergences. This was fixed by increasing adapt\_delta to 0.99 while increasing max\_treedepth to 12 to compensate for the smaller step size. With these changes, the model performed well on convergence metrics, with high ESS-values and low MCSE.
 
 
 For the hierarchical model, the increased complexity warranted the use of a higher warmup count. We decided to double the runs for the warmup from 1000 to 2000. This produced markedly better results than initial runs.
@@ -261,7 +268,27 @@ Both models were run with the brms default of 4 chains, as they produced good co
 
 \section{Convergence diagnostics}
 
-For every model we check $\hat{R}$ and the bulk- and tail-ESS of all parameters, as well as the HMC-specific diagnostics: divergent transitions, transitions that reach the maximum tree depth, and E-BFMI. Following Vehtari et al.\ (2021), we require $\hat{R} \le 1.01$, bulk- and tail-ESS $\ge 400$, and no divergent transitions. Since the models contain 51 and 107 parameters respectively, Table~\ref{tab:convergence} summarises the diagnostics for each model, and we list the parameters that failed a threshold in Appendix~\ref{app:flagged}.
+For every model we check $\hat{R}$ and the bulk- and tail-ESS of all parameters, as well as the HMC-specific diagnostics: divergent transitions, transitions that reach the maximum tree depth, and E-BFMI. Following Vehtari et al.\ (2021), we require $\hat{R} \le 1.01$, bulk- and tail-ESS $\ge 400$, and no divergent transitions. Since the models contain 51 and 107 parameters respectively, Table~\ref{tab:convergence} summarises the diagnostics for each model, and we list the parameters that failed a threshold in Table~\ref{app:flagged}.
+
+
+\label{app:flagged}
+\begin{table}[H]
+\centering
+\caption{Pooled original fit -- failed parameters}
+\label{tab:flagged}
+\begin{tabular}{lrrrr}
+\toprule
+Parameter & Mean & $\hat{R}$ & Bulk-ESS & Tail-ESS \\
+\midrule
+\texttt{sds\_logearnings\_sselectivity\_1}  & 0.53    & \textbf{1.041} & \textbf{140} & \textbf{346} \\
+\texttt{s\_logearnings\_sselectivity\_1[7]} & 0.68    & \textbf{1.032} & \textbf{182} & 1339 \\
+\texttt{s\_logearnings\_sselectivity\_1[1]} & 0.72    & \textbf{1.024} & \textbf{268} & 1474 \\
+\texttt{bs\_logearnings\_sselectivity\_1}   & 0.56    & \textbf{1.020} & \textbf{361} & 2554 \\
+\texttt{s\_logearnings\_sselectivity\_1[2]} & $-0.31$ & \textbf{1.014} & 455          & 2920 \\
+\texttt{s\_logearnings\_sselectivity\_1[5]} & $-0.22$ & \textbf{1.011} & 575          & 2912 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 The original pooled model had convergence problems: 7 of 4000 transitions ended with a divergence, 6 parameters had $\hat{R} > 1.01$ and 4 had an ESS below 400. A noticable problem is the standard deviation $\tau^{E}_{\text{SEL}}$ of the non-linear part of the selectivity smooth for the log premium. Because the pooled model ignores the major, the differences between majors inflate the residual standard deviation of the log premium to 0.90, which hides the small curvature of the selectivity effect. The posterior of $\tau^{E}_{\text{SEL}}$ therefore spans from an almost straight line to a clearly curved function, and as $\tau^{E}_{\text{SEL}}$ shrinks, the spline coefficients are squeezed towards zero. Divergent transitions indicate that the sampler could not explore part of this posterior, so the estimates may be biased.
 
@@ -280,7 +307,7 @@ Model & Draws & Params & max $\hat{R}$ & $\hat{R} > 1.01$ & min bulk-ESS & min t
 \midrule
 Pooled (original) & 4000  & 51  & 1.041 & 6 & 140  & 346  & 4 & 7 & 10 & 0 & 0.62 \\
 Pooled (refit)    & 12000 & 51  & 1.007 & 0 & 1088 & 2550 & 0 & 0 & 12 & 0 & 0.63 \\
-Hierarchical      & 8000  & 118 & 1.004 & 0 & 1443 & 1126 & 0 & 0 & 12 & 0 & 0.77 \\
+Hierarchical      & 8000  & 107 & 1.004 & 0 & 1443 & 1126 & 0 & 0 & 12 & 0 & 0.77 \\
 \bottomrule
 \end{tabular}%
 }
