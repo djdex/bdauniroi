@@ -2,6 +2,7 @@
 \usepackage{graphicx}
 \usepackage{parskip}
 \usepackage{amsmath} 
+\usepackage[authoryear,round]{natbib}
 \usepackage[margin=2.5cm]{geometry}
 \usepackage{float}
 \usepackage{booktabs,tabularx,threeparttable,array}
@@ -16,9 +17,9 @@
 \maketitle
 
 \section{Introduction}
-University is a substantial investment, both in terms of opportunity cost and often tuition. According to \cite{oecd2024}, between 2013 and 2022 tuition fees have risen in most OECD countries. Despite these costs, university has long been held up as the primary path to a lucrative career, with certain fields demanding tertiary education. These complexities warrant study, and we therefore apply principles of Bayesian data analysis to assess the return on investment for a university degree.
+University is a substantial investment, both in terms of opportunity cost and often tuition. According to \citet{oecd2024}, between 2013 and 2022 tuition fees have risen in most OECD countries. Despite these costs, university has long been held up as the primary path to a lucrative career, with certain fields demanding tertiary education. These complexities warrant study, and we therefore apply principles of Bayesian data analysis to assess the return on investment for a university degree.
 
-This project examines how graduates' academic careers are associated with two figures, cost of the education and extra earnings after 10 years relative to a high school baseline. We use a dataset of 300 000 students that includes factors like GPA, internship, university selectivity, major and whether the degree was completed on time. Cost and earnings are evaluted separately, as a more expensive degree does not necessarily mean higher earnings in the future. 
+This project examines how graduates' academic careers are associated with two figures, cost of the education and extra earnings after 10 years relative to a high school baseline. We use a dataset of 30 000 students that includes factors like GPA, internship, university selectivity, major and whether the degree was completed on time. Cost and earnings are evaluted separately, as a more expensive degree does not necessarily mean higher earnings in the future. 
 Evaluating the two together as net earnings would therefore miss this nuance. 
 
 The analysis was done with pooled and hierarchical bivariate normal models. The pooled model estimates common relationships across all graduates, while
@@ -28,7 +29,7 @@ majors. Comparing the two models lets us see whether representing variations by 
 Our results suggest both models producing reasonably accurate predictions, with the hierarchical model outperforming the pooled model especially in predicting 10 year earnings, producing a posterior which closely matches the data.
 
 \section{Data Description}
-In this project we use a synthetic dataset of 30,000 graduates, calibrated to Georgetown CEW, FREOPP and College Scorecard ROI data. The dataset was obtained from Kaggle on 30 October~\cite{dataset}(license CC0, public domain). Each row is one graduate, described by a major, institution, grade point average, internship and graduation timing, region, student debt, the net cost of the degree after aid, and their earnings over 10 years after graduation. 
+In this project we use a synthetic dataset of 30 000 graduates, calibrated to Georgetown CEW, FREOPP and College Scorecard ROI data. The dataset was obtained from Kaggle on 30 October~\citep{dataset} (license CC0, public domain). Each row is one graduate, described by a major, institution, grade point average, internship and graduation timing, region, student debt, the net cost of the degree after aid, and their earnings over 10 years after graduation. 
 
 \begin{table}[ht]
 \centering
@@ -72,7 +73,7 @@ The main limitation is that this is not real graduates, thus the findings descri
 
 \begin{figure}[ht]
 \centering
-\includegraphics[width=\textwidth]{histogram_added_earnings.pdf}
+\includegraphics[width=\textwidth]{fig/histogram_added_earnings.pdf}
 \caption{Distribution of added earnings (10-year earnings above the high-school baseline) on the raw scale (left) and the log scale (right) with median.}
 \label{fig:earnings-hist}
 \end{figure}
@@ -82,7 +83,7 @@ The dataset has no missing values. Money values are positive and right-skewed (F
 The predictors are nearly uncorrelated with each other, with only exception of net cost, which is moderately correlated with selectivity and finishing on time (Appendix~\ref{app:corr})
 
 \subsection{Previous work}
-The dataset’s Kaggle page lists eight public notebooks, all written in Python. Most follow topics of ROI of different majors, as the dataset suggests. Two most notable examples are \cite{stempremium}, a project measuring how large the STEM earnings premium is in the market and how the pattern of skill-specific hiring spreads across countries, and \cite{majorroi}, that provides a descriptive analysis of ROI by major and reports its key findings. 
+The dataset’s Kaggle page lists eight public notebooks, all written in Python. Most follow topics of ROI of different majors, as the dataset suggests. Two most notable examples are \citet{stempremium}, a project measuring how large the STEM earnings premium is in the market and how the pattern of skill-specific hiring spreads across countries, and \citet{majorroi}, that provides a descriptive analysis of ROI by major and reports its key findings. 
 
 Our analysis differs in multiple ways. First, we use a Bayesian hierarchical model in R. Second, we report full posterior distributions rather than point estimates. And third, we model costs and earnings jointly and separately to compare predictions.
 
@@ -128,8 +129,22 @@ Smooth terms were applied for institution selectivity and GPA because the two va
 In brms: 
 \begin{verbatim}
 bivariate_pooled_formula <- mvbf(
-  bf(log_earnings ~ 1 + internship + on_time + s(selectivity) + s(gpa), family = gaussian()),
-  bf(log_cost ~ 1 + internship + on_time + s(selectivity) + s(gpa), family = gaussian())
+  bf(log_earnings ~ 
+  	1 + 
+  	internship + 
+  	on_time + 
+  	s(selectivity) + 
+  	s(gpa), 
+  	family = gaussian()
+  ),
+  bf(log_cost ~ 
+  	1 + 
+  	internship + 
+  	on_time + 
+  	s(selectivity) + 
+  	s(gpa), 
+  	family = gaussian()
+  )
 ) + set_rescor(TRUE)
 \end{verbatim}
 
@@ -149,8 +164,24 @@ where $\mathbf{G}_{\mathrm{category}}$ ($n \times 7$) and $\mathbf{G}_{\mathrm{m
 In brms: 
 \begin{verbatim}
 bivariate_hierarchical_formula <- mvbf(
-  bf(log_earnings ~ 1 + internship + on_time + s(selectivity) + s(gpa) + (1 | category/major), family = gaussian()),
-  bf(log_cost ~ 1 + internship + on_time + s(selectivity) + s(gpa) + (1 | category/major), family = gaussian())
+  bf(log_earnings ~ 
+  	1 + 
+  	internship + 
+  	on_time + 
+  	s(selectivity) + 
+  	s(gpa) + 
+  	(1 | category/major), 
+  	family = gaussian()
+  ),
+  bf(log_cost ~ 
+  	1 + 
+  	internship + 
+  	on_time + 
+  	s(selectivity) + 
+  	s(gpa) + 
+  	(1 | category/major), 
+  	family = gaussian()
+  )
 ) + set_rescor(TRUE)
 \end{verbatim}
 
@@ -315,7 +346,7 @@ The diagnostics indicate stronger correlation with data than priors across most 
 \end{table}
 
 
-The results of the pooled model were mostly promising. As shown by table 1, prior sensitivity was in general fairly low when compared to the likelihood sensitivity, justifying the use of only weakly informative priors.
+The results of the pooled model were mostly promising. As shown by table 4, prior sensitivity was in general fairly low when compared to the likelihood sensitivity, justifying the use of only weakly informative priors.
 
 The diagnostics for the hierarchical model were similarly mostly promising. Across most metrics, likelihood sensitivity was significantly higher. For the hierarchical parameters major-level effects were much more dependent on data than priors. However, as table 1 shows, the standard deviation of the category-level earnings intercept showed a strong correlation with the priors, suggesting it does not follow the normal distribution the priors specify. The corresponding cost intercept did not suffer from this issue.
 
@@ -411,9 +442,21 @@ So, how do the 10-year earnings premium and the net cost of a bachelor’s degre
 In short: field of study drives earnings, finishing on time lowers costs, and any conclusions beyond that need real data.
 
 
+\bibliographystyle{plainnat}
 \bibliography{sources}
 \appendix
 
+\section{Correlation of predictors}
+\label{app:corr}
+\begin{figure} [h]
+	\centering
+	\includegraphics[width=0.7\linewidth]{fig/correlation_matrix}
+	\caption{Correlation matrix of predictors}
+	\label{fig:correlationmatrix}
+\end{figure}
+
+
+\section{Original pooled fit}
 \label{app:flagged}
 \begin{table}[H]
 \centering
